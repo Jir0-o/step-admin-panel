@@ -20,17 +20,32 @@ Route::post('/activity', [ActivityController::class, 'store']);
 
 /*
 |--------------------------------------------------------------------------
-| Authenticated Discount API
+| POS discount request/status compatibility surface
 |--------------------------------------------------------------------------
-| Offline/online POS clients must first call /api/auth/login and then send
-| Authorization: Bearer <token>. No discount request/status/decision endpoint
-| remains anonymous.
+|
+| Current POS builds authenticate with Sanctum Bearer tokens.
+| Already-deployed legacy POS builds are temporarily accepted by the
+| discount.client.auth compatibility middleware. Only these two POS-facing
+| endpoints get legacy compatibility; administrative/list/decision endpoints
+| below always require a real Sanctum token.
+|
+| To retire legacy support later, edit config/discount_api.php and set:
+|     'enabled' => false
+|
+*/
+Route::middleware('discount.client.auth')->group(function () {
+    Route::post('/discount-requests', [DiscountRequestController::class, 'store']);
+    Route::get('/discount-requests/status/{tempCartId}', [DiscountRequestController::class, 'statusByTempCart']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Strict authenticated Discount API
+|--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/discount-requests', [DiscountRequestController::class, 'index']);
-    Route::get('/discount-requests/status/{tempCartId}', [DiscountRequestController::class, 'statusByTempCart']);
     Route::get('/discount-requests/{id}', [DiscountRequestController::class, 'show']);
-    Route::post('/discount-requests', [DiscountRequestController::class, 'store']);
     Route::patch('/discount-requests/{id}/approve', [DiscountRequestController::class, 'approve']);
     Route::patch('/discount-requests/{id}/reject', [DiscountRequestController::class, 'reject']);
     Route::delete('/discount-requests/{id}/delete', [DiscountRequestController::class, 'destroy']);
